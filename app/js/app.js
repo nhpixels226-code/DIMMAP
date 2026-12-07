@@ -2233,6 +2233,22 @@ function init() {
       if (drawer && drawer.classList.contains('open')) toggleDrawer();
     }
   });
+
+  // Auth + Sync init
+  if (typeof auth !== 'undefined') {
+    auth.init().then(() => {
+      renderAuthHeader();
+      sync.init();
+      if (auth.isLoggedIn()) sync.pullProjects();
+    });
+    auth.onChange((event) => {
+      renderAuthHeader();
+      if (event === 'signed_in') {
+        sync.pullProjects().then(() => renderProjectHistory());
+      }
+      if (event === 'signed_out') renderProjectHistory();
+    });
+  }
 }
 
 init();

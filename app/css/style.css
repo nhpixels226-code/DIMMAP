@@ -2132,6 +2132,54 @@ body.expert-mode .expert-only-grid { display: grid; }
   background: var(--bg);
 }
 
+/* ─── AUTH UI ─── */
+.auth-avatar {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--primary); color: var(--text-inv);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 14px; cursor: pointer;
+  flex-shrink: 0;
+}
+.btn-auth-login {
+  background: none; border: 1.5px solid var(--primary);
+  color: var(--primary); font-weight: 600; font-size: 12px;
+  padding: 5px 12px; border-radius: 20px; cursor: pointer;
+  white-space: nowrap;
+}
+:root[data-theme="dark"] .btn-auth-login,
+:root:not([data-theme="light"]) .btn-auth-login {
+  color: var(--accent); border-color: var(--accent);
+}
+.auth-menu {
+  display: none; position: absolute; top: 42px; right: 0;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px 16px; min-width: 180px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.12); z-index: 200;
+}
+.auth-menu.active { display: block; }
+.auth-menu-name { font-weight: 700; font-size: 14px; }
+.auth-menu-role { font-size: 12px; color: var(--text-sec); text-transform: capitalize; }
+.auth-menu-sep { height: 1px; background: var(--border); margin: 8px 0; }
+.auth-menu button {
+  background: none; border: none; color: var(--warn);
+  font-weight: 600; font-size: 13px; cursor: pointer; padding: 4px 0; width: 100%; text-align: left;
+}
+.auth-title { font-size: 20px; font-weight: 700; margin-bottom: 16px; text-align: center; }
+.auth-error { color: var(--warn); font-size: 13px; margin-top: 8px; text-align: center; }
+.auth-success { color: var(--success); font-size: 13px; margin-top: 8px; text-align: center; }
+.auth-links {
+  display: flex; justify-content: space-between; margin-top: 16px;
+  font-size: 13px;
+}
+.auth-links a { color: var(--primary); text-decoration: none; font-weight: 500; }
+:root[data-theme="dark"] .auth-links a { color: var(--accent); }
+#authHeaderControls { position: relative; display: flex; align-items: center; }
+.save-dot.syncing {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--accent); animation: pulse-sync 1s infinite;
+}
+@keyframes pulse-sync { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
 @media (min-width: 520px) {
   :root[data-theme="dark"] body,
   :root:not([data-theme="light"]) body {

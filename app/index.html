@@ -40,6 +40,7 @@
         <button id="btnExpert" onclick="setMode('expert')">Expert</button>
       </div>
       <div class="mode-badge" id="modeBadge" hidden>&#9733; Expert</div>
+      <div id="authHeaderControls"></div>
     </div>
   </header>
 
@@ -474,11 +475,26 @@
   </div>
 </div>
 
+<!-- ═══ MODAL AUTH ═══ -->
+<div class="modal-overlay" id="authModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Compte DIMMAP</div>
+      <button class="modal-close" onclick="authUI.hide()">&times;</button>
+    </div>
+    <div id="authContent"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/supabase/2.39.3/umd/supabase.min.js" crossorigin="anonymous"></script>
 <script src="js/data.js?v=41"></script>
 <script src="js/engine.js?v=41"></script>
-<script src="js/app.js?v=46"></script>
+<script src="js/supabase.js?v=1"></script>
+<script src="js/auth.js?v=1"></script>
+<script src="js/sync.js?v=1"></script>
+<script src="js/app.js?v=47"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>
