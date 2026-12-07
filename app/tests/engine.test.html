@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>DIMMAP — Tests moteur de calcul</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: system-ui, sans-serif; padding: 20px; background: #f8f9fa; color: #1a1a2e; }
+  h1 { font-size: 20px; margin-bottom: 16px; }
+  .suite { margin-bottom: 24px; }
+  .suite-title { font-size: 15px; font-weight: 700; margin-bottom: 8px; color: #333; }
+  .test { padding: 6px 12px; border-left: 3px solid #ccc; margin-bottom: 4px; font-size: 13px; }
+  .test.pass { border-color: #22c55e; background: #f0fdf4; }
+  .test.fail { border-color: #ef4444; background: #fef2f2; }
+  .detail { color: #666; font-size: 12px; }
+  .summary { margin-top: 20px; padding: 12px; border-radius: 8px; font-weight: 700; font-size: 15px; }
+  .summary.all-pass { background: #dcfce7; color: #166534; }
+  .summary.has-fail { background: #fee2e2; color: #991b1b; }
+</style>
+</head>
+<body>
+<h1>DIMMAP — Tests moteur de calcul</h1>
+<div id="results"></div>
+
+<script src="../js/data.js"></script>
+<script src="../js/engine.js"></script>
+<script>
+let passed = 0, failed = 0;
+const container = document.getElementById('results');
+
+function suite(title) {
+  const div = document.createElement('div');
+  div.className = 'suite';
+  div.innerHTML = `<div class="suite-title">${title}</div>`;
+  container.appendChild(div);
+  return div;
+}
+
+function assert(suiteEl, name, actual, expected, tolerance) {
+  tolerance = tolerance || 0.01;
+  const ok = Math.abs(actual - expected) <= Math.abs(expected * tolerance);
+  const div = document.createElement('div');
+  div.className = 'test ' + (ok ? 'pass' : 'fail');
+  div.innerHTML = `${ok ? '✓' : '✗'} ${name} <span class="detail">— attendu: ${expected}, obtenu: ${typeof actual === 'number' ? actual.toFixed(2) : actual}</span>`;
+  suiteEl.appendChild(div);
+  if (ok) passed++; else failed++;
+}
+
+function assertEqual(suiteEl, name, actual, expected) {
+  const ok = actual === expected;
+  const div = document.createElement('div');
+  div.className = 'test ' + (ok ? 'pass' : 'fail');
+  div.innerHTML = `${ok ? '✓' : '✗'} ${name} <span class="detail">— attendu: ${expected}, obtenu: ${actual}</span>`;
+  suiteEl.appendChild(div);
+  if (ok) passed++; else failed++;
+}
+
+// ═══ CAS REEL 1: Maison simple a Ouagadougou ═══
+// 4 ampoules LED 10W x 5h + 1 TV 80W x 5h + 1 ventilateur 60W x 8h + 2 chargeurs 10W x 3h
+// Systeme off-grid 24V, LFP, MPPT, panneaux 350Wc
+
+const maison = [
+  { power: 10, qty: 4, hours: 5, kStart: 1.0 },
+  { power: 80, qty: 1, hours: 5, kStart: 1.0 },
+  { power: 60, qty: 1, hours: 8, kStart: 1.5 },
+  { power: 10, qty: 2, hours: 3, kStart: 1.0 },
+];
+
+const s1 = suite('F1-F4 — Bilan energetique (maison simple Ouagadougou)');
+assert(s1, 'F1: Energie ampoules = 4×10×5 = 200 Wh/j', Engine.energyPerAppliance(10, 4, 5), 200);
+assert(s1, 'F2: Consommation totale = 200+400+480+60 = 1140 Wh/j', Engine.totalDailyEnergy(maison), 1140);
+assert(s1, 'F3: Puissance simultanee = 40+80+60+20 = 200 W', Engine.simultaneousPower(maison), 200);
+assert(s1, 'F4: Puissance pointe = 200 + max(0,0,30,0) = 230 W', Engine.peakPower(maison), 230);
+
+const s2 = suite('F5-F10 — Champ solaire (maison simple)');
+const eCorrected = Engine.correctedEnergy(1140, 0.90, 0.95);
+assert(s2, 'F5: Energie corrigee = 1140/(0.90×0.95) = 1333.3 Wh/j', eCorrected, 1333.33, 0.01);
+const requiredPc = Engine.requiredPeakPower(eCorrected, 5.3, 0.70);
+assert(s2, 'F6: Puissance crete = 1333.3/(5.3×0.70) = 359.3 Wc', requiredPc, 359.3, 0.02);
+assertEqual(s2, 'F7: Nb panneaux = ceil(359.3/350) = 2', Engine.totalPanels(requiredPc, 350), 2);
+assertEqual(s2, 'F8: Panneaux en serie (MPPT, 24V, Vmp 34.5V) = 1', Engine.panelsInSeries(24, 34.5, 'mppt'), 1);
+assertEqual(s2, 'F9: Chaines en parallele = ceil(2/1) = 2', Engine.stringsInParallel(2, 1), 2);
+assert(s2, 'F10: Puissance installee = 2×350 = 700 Wc', Engine.installedPower(2, 350), 700);
+
+const s3 = suite('F11-F15 — Stockage batteries (maison simple, LFP)');
+const reqBattCap = Engine.requiredBatteryCapacity(1140, 2, 24, 0.80, 0.95);
+assert(s3, 'F11: Capacite batterie = (1140×2)/(24×0.80×0.95) = 125 Ah', reqBattCap, 125, 0.02);
+assertEqual(s3, 'F12: Batteries en serie (24V/12V) = 2', Engine.batteriesInSeries(24, 12), 2);
+assertEqual(s3, 'F13: Batteries en parallele = ceil(125/200) = 1', Engine.batteriesInParallel(reqBattCap, 200), 1);
+assertEqual(s3, 'F14: Total batteries = 2×1 = 2', Engine.totalBatteries(2, 1), 2);
+assert(s3, 'F14b: Capacite installee = 1×200 = 200 Ah', Engine.installedBatteryCapacity(1, 200), 200);
+assert(s3, 'F15: Energie utile = (200×24×0.80)/1000 = 3.84 kWh', Engine.usableStoredEnergy(200, 24, 0.80), 3.84);
+
+const s4 = suite('F16-F18 — Regulateur et onduleur (maison simple)');
+const regCurrentMPPT = Engine.regulatorCurrentMPPT(700, 0.95, 24, 1.25);
+assert(s4, 'F16b: Courant MPPT = (700×0.95/24)×1.25 = 34.6 A', regCurrentMPPT, 34.64, 0.02);
+const maxVin = Engine.maxInputVoltageMPPT(1, 41.8);
+assert(s4, 'F16c: Tension entree max = 1×41.8 = 41.8 V', maxVin, 41.8);
+assert(s4, 'F17: Onduleur continu = 200×1.25 = 250 W', Engine.inverterContinuousPower(200, 1.25), 250);
+assert(s4, 'F18: Onduleur pointe = 230×1.10 = 253 W', Engine.inverterPeakPower(230, 1.10), 253);
+
+const s5 = suite('F19-F21 — Production et autonomie (maison simple)');
+const dailyProd = Engine.dailyProduction(700, 5.3, 0.70);
+assert(s5, 'F19: Production = (700×5.3×0.70)/1000 = 2.597 kWh/j', dailyProd, 2.597, 0.02);
+assert(s5, 'F20: Ratio couverture = 2.597/1.14 = 2.28x', Engine.coverageRatio(dailyProd, 1140), 2.278, 0.02);
+assert(s5, 'F21: Autonomie reelle = 3.84/1.14 = 3.37 jours', Engine.realAutonomy(3.84, 1140), 3.368, 0.02);
+
+// ═══ CAS REEL 2: Boutique a Bobo-Dioulasso ═══
+// 6 tubes LED 20W x 10h + 2 ventilateurs plafond 70W x 10h + 1 frigo 150W x 8h
+// + 1 desktop 200W x 8h + 1 routeur 12W x 24h + 1 imprimante 50W x 1h
+// Off-grid, 48V, Gel, MPPT, panneaux 550Wc
+
+const boutique = [
+  { power: 20, qty: 6, hours: 10, kStart: 1.0 },
+  { power: 70, qty: 2, hours: 10, kStart: 1.5 },
+  { power: 150, qty: 1, hours: 8, kStart: 5.0 },
+  { power: 200, qty: 1, hours: 8, kStart: 1.0 },
+  { power: 12, qty: 1, hours: 24, kStart: 1.0 },
+  { power: 50, qty: 1, hours: 1, kStart: 1.5 },
+];
+
+const s6 = suite('Cas reel 2 — Boutique a Bobo-Dioulasso (Gel, 48V, 550Wc)');
+const e2 = Engine.totalDailyEnergy(boutique);
+assert(s6, 'F2: Conso totale = 1200+1400+1200+1600+288+50 = 5738 Wh/j', e2, 5738);
+const pSim2 = Engine.simultaneousPower(boutique);
+assert(s6, 'F3: P simultanee = 120+140+150+200+12+50 = 672 W', pSim2, 672);
+const pPeak2 = Engine.peakPower(boutique);
+assert(s6, 'F4: P pointe = 672 + max(0,70,600,0,0,25) = 1272 W', pPeak2, 1272);
+const eCorr2 = Engine.correctedEnergy(e2, 0.90, 0.85);
+assert(s6, 'F5: E corrigee = 5738/(0.90×0.85) = 7501 Wh/j', eCorr2, 7501.3, 0.01);
+const reqPc2 = Engine.requiredPeakPower(eCorr2, 4.8, 0.75);
+assert(s6, 'F6: Pc requise = 7501/(4.8×0.75) = 2083.7 Wc', reqPc2, 2083.7, 0.02);
+assertEqual(s6, 'F7: Nb panneaux = ceil(2083.7/550) = 4', Engine.totalPanels(reqPc2, 550), 4);
+
+const reqCap2 = Engine.requiredBatteryCapacity(e2, 2, 48, 0.50, 0.85);
+assert(s6, 'F11: Capacite batt = (5738×2)/(48×0.50×0.85) = 562.5 Ah', reqCap2, 562.5, 0.02);
+
+// ═══ CAS REEL 3: Installation hybride ═══
+// 2 ampoules + 1 TV + 1 frigo, hybride avec 4h coupure, 24V
+const hybride = [
+  { power: 10, qty: 2, hours: 5, kStart: 1.0 },
+  { power: 80, qty: 1, hours: 5, kStart: 1.0 },
+  { power: 150, qty: 1, hours: 8, kStart: 5.0 },
+];
+
+const s7 = suite('Cas reel 3 — Installation hybride (4h coupure, 24V)');
+const e3 = Engine.totalDailyEnergy(hybride);
+assert(s7, 'F2: Conso totale = 100+400+1200 = 1700 Wh/j', e3, 1700);
+const reqCapHybrid = Engine.requiredBatteryCapacityHybrid(e3, 4, 24, 0.80, 0.95);
+assert(s7, 'F11b: Capacite hybride = (1700×4/24)/(24×0.80×0.95) = 15.5 Ah', reqCapHybrid, 15.5, 0.05);
+
+// ═══ CAS REEL 4: Regulateur PWM ═══
+const s8 = suite('F8/F16a — Regulateur PWM');
+const pSeriesPWM = Engine.panelsInSeries(12, 18.0, 'pwm');
+assertEqual(s8, 'F8: Panneaux serie PWM (12V, Vmp=18V) = 1', pSeriesPWM, 1);
+const regPWM = Engine.regulatorCurrentPWM(3, 5.56, 1.25);
+assert(s8, 'F16a: Courant PWM = 3×5.56×1.25 = 20.85 A', regPWM, 20.85);
+
+// ═══ COUTS ═══
+const s9 = suite('F22-F24 — Couts');
+assert(s9, 'F22: Cout total = 500000×(1+0.15+0.03+0.05) = 615000', Engine.totalCost(500000, 0.15, 0.03, 0.05), 615000);
+assert(s9, 'F23: Cout/Wc = 615000/700 = 878.6 FCFA/Wc', Engine.costPerWc(615000, 700), 878.57, 0.01);
+assert(s9, 'F24: LCOE = 1000000/(2.5×365×20) = 54.8 FCFA/kWh', Engine.lcoe(1000000, 2.5, 20), 54.79, 0.02);
+
+// ═══ REGLES DE VALIDATION ═══
+const s10 = suite('R1-R8 — Regles de validation');
+
+const inputR1 = { autonomyDays: 2, installationType: 'offgrid', regulatorType: 'mppt', vSystem: 24, panelVmp: 34.5, panelVoc: 41.8, panelImp: 10, batteryPreset: BATTERY_PRESETS.lfp };
+const resR1Low = { coverageRatio: 1.1, batteriesInParallel: 2, installedPc: 700, maxInputVoltage: 42, peakPower: 300, simultaneousPower: 200, regulatorCurrent: 30, realAutonomy: 1.5 };
+const warnsR1 = Engine.validate(resR1Low, inputR1);
+assertEqual(s10, 'R1: ratio < 1.35 declenche warning', warnsR1.some(w => w.code === 'R1'), true);
+
+const inputR7 = { ...inputR1, vSystem: 12 };
+const resR7 = { ...resR1Low, installedPc: 4000, coverageRatio: 2.0, realAutonomy: 3 };
+const warnsR7 = Engine.validate(resR7, inputR7);
+assertEqual(s10, 'R7: 12V + >3000Wc declenche erreur', warnsR7.some(w => w.code === 'R7'), true);
+
+const inputR8 = { ...inputR1, hsp: 2.5 };
+const warnsR8 = Engine.validate(resR1Low, inputR8);
+assertEqual(s10, 'R8: HSP < 3.0 declenche warning', warnsR8.some(w => w.code === 'R8'), true);
+
+// ═══ DONNEES ═══
+const s11 = suite('Donnees de reference');
+assertEqual(s11, 'Villes du Burkina: 17 chefs-lieux de region', COUNTRIES[0].cities.length, 17);
+assertEqual(s11, 'Appareils: 24 references', APPLIANCES.length, 24);
+assertEqual(s11, 'Panneaux: 10 modeles', PANEL_MODELS.length, 10);
+assertEqual(s11, 'Onduleurs: 7 modeles', INVERTER_MODELS.length, 7);
+assertEqual(s11, 'Regulateurs MPPT: 5 modeles', REGULATOR_MODELS.length, 5);
+assertEqual(s11, 'Regulateurs PWM: 3 modeles', REGULATOR_PWM_MODELS.length, 3);
+assertEqual(s11, 'Batteries VV: 5 modeles', BATTERY_VV.length, 5);
+assertEqual(s11, 'Batteries Gel: 3 modeles', BATTERY_GEL.length, 3);
+assertEqual(s11, 'Batteries Lithium: 8 modeles', BATTERY_LITHIUM.length, 8);
+
+const s12 = suite('Accessoires — tous ont un prix > 0');
+const accKeys = ['mounting','cable_dc','cable_ac','mc4','protection_dc','protection_ac','grounding','battery_cables','battery_cabinet','misc'];
+accKeys.forEach(k => {
+  assertEqual(s12, `${DEFAULT_COSTS[k].label} > 0 FCFA`, DEFAULT_COSTS[k].price > 0, true);
+});
+
+// ═══ DIMENSIONNEMENT COMPLET (compute) ═══
+const s13 = suite('compute() — Dimensionnement complet maison simple');
+const fullInput = {
+  appliances: maison,
+  installationType: 'offgrid',
+  hsp: 5.3,
+  kLossZone: 0.70,
+  vSystem: 24,
+  autonomyDays: 2,
+  regulatorType: 'mppt',
+  panelPower: 350,
+  panelVmp: 34.5,
+  panelImp: 10.14,
+  panelVoc: 41.8,
+  batteryPreset: BATTERY_PRESETS.lfp,
+  batteryType: 'lfp',
+  batteryCapacity: 200,
+  batteryVoltage: 12,
+};
+const fullResult = Engine.compute(fullInput);
+assert(s13, 'dailyEnergy = 1140 Wh/j', fullResult.dailyEnergy, 1140);
+assert(s13, 'installedPc = 700 Wc', fullResult.installedPc, 700);
+assert(s13, 'totalPanels = 2', fullResult.totalPanels, 2);
+assert(s13, 'totalBatteries = 2', fullResult.totalBatteries, 2);
+assert(s13, 'realAutonomy > autonomyDays', fullResult.realAutonomy > 2, true);
+assert(s13, 'coverageRatio > 1', fullResult.coverageRatio > 1, true);
+assertEqual(s13, 'Pas de warnings critiques (errors)', fullResult.warnings.filter(w => w.severity === 'error').length, 0);
+
+// ═══ RESUME ═══
+const summary = document.createElement('div');
+summary.className = 'summary ' + (failed === 0 ? 'all-pass' : 'has-fail');
+summary.textContent = failed === 0
+  ? `✓ ${passed} tests passes — Moteur valide`
+  : `${passed} passes, ${failed} echoues`;
+container.appendChild(summary);
+</script>
+</body>
+</html>
