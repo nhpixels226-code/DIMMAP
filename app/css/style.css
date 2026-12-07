@@ -655,6 +655,11 @@ input[type="range"]::-moz-range-thumb {
   padding: 9px 18px;
   border: 1.5px solid var(--border);
   border-radius: var(--radius-xl);
+  transition: background var(--duration-fast) var(--ease),
+              color var(--duration-fast) var(--ease),
+              border-color var(--duration-fast) var(--ease),
+              transform 80ms var(--ease-out),
+              box-shadow var(--duration-fast) var(--ease);
   font-size: var(--font-size-md);
   font-weight: 600;
   cursor: pointer;
@@ -663,7 +668,7 @@ input[type="range"]::-moz-range-thumb {
   color: var(--text);
   -webkit-tap-highlight-color: transparent;
 }
-.chip:active { transform: scale(0.93); transition-duration: 80ms; }
+.chip:active { transform: scale(0.93); }
 .chip.selected {
   background: var(--primary);
   color: var(--text-inv);
@@ -940,13 +945,25 @@ input[type="range"]::-moz-range-thumb {
 .detail-grid {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 7px 12px;
+  gap: 0 12px;
   font-size: var(--font-size-md);
   line-height: 1.5;
+}
+.detail-grid > div {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-light);
+}
+.detail-grid > div:nth-last-child(-n+2) {
+  border-bottom: none;
 }
 .detail-secondary {
   font-size: var(--font-size-sm);
   color: var(--text-ter);
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+.detail-grid .fw-700.color-primary {
+  font-size: var(--font-size-lg);
 }
 
 /* ══════════════════════════════════════
@@ -1402,11 +1419,11 @@ body.expert-mode .expert-only-grid { display: grid; }
   transition: all var(--duration-normal) var(--ease);
   -webkit-tap-highlight-color: transparent;
 }
-.install-card:active { transform: scale(0.97); }
+.install-card:active { transform: scale(0.96); }
 .install-card.selected {
   border-color: var(--primary);
   background: var(--primary-light);
-  box-shadow: 0 0 0 3px var(--primary-ghost);
+  box-shadow: 0 0 0 3px var(--primary-ghost), var(--shadow-1);
 }
 .install-card .ic-icon { font-size: 36px; margin-bottom: 10px; }
 .install-card .ic-title { font-family: var(--font-heading); font-size: var(--font-size-lg); font-weight: 600; margin-bottom: 4px; }
